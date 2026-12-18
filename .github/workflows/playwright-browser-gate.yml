@@ -130,6 +130,10 @@ jobs:
         if: steps.classify.outputs.mode != 'QUIZ_CONTENT_ONLY'
         run: npm run test:bryggeskole-stage-final-runtime
 
+      - name: Run process-profile persistence runtime gate (isolated recipes dir)
+        if: steps.classify.outputs.mode != 'QUIZ_CONTENT_ONLY'
+        run: npm run test:process-profile-runtime
+
       - name: Upload Playwright report (on failure)
         if: failure() && steps.classify.outputs.mode != 'QUIZ_CONTENT_ONLY'
         uses: actions/upload-artifact@v4

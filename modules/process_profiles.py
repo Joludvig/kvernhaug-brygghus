@@ -373,6 +373,31 @@ def normaliser_prosessprofil(profile):
     return hent_standardprofil("enkel_infusjon")
 
 
+def _strukturelle_felt(profil):
+    """Feltene som avgjør hvordan det faktisk brygges — `brukernotater` og
+    visningsmetadata inngår ikke."""
+    return (
+        [
+            (s.get("temperatur"), s.get("varighet"), s.get("stegtype"), s.get("kommentar") or "")
+            for s in profil.get("mash_steps") or []
+        ],
+        profil.get("sparge_method"),
+        profil.get("boil_minutes"),
+        profil.get("decoction_steps"),
+        profil.get("reiterated_mash"),
+    )
+
+
+def avviker_fra_standardprofil(profil):
+    """True hvis `profil` har en KJENT standardprofils process_id, men
+    strukturelle felt normaliser_prosessprofil() ville overskrevet. Da må
+    profilen forfremmes til "egendefinert" for at endringen skal bevares."""
+    process_id = (profil or {}).get("process_id")
+    if process_id == "egendefinert" or process_id not in STANDARDPROFILER:
+        return False
+    return _strukturelle_felt(profil) != _strukturelle_felt(STANDARDPROFILER[process_id])
+
+
 def bygg_egendefinert_profil(navn, mash_steps, sparge_method=BATCH_SPARGE,
                               boil_minutes=60, brukernotater=""):
     """Bygger en fullstendig egendefinert prosessprofil fra brukerens egne steg."""
@@ -491,7 +516,9 @@ def sjekk_utstyrsbegrensninger(profile, total_malt_kg, eq, sprak=SPRAK_DEFAULT):
     ratio = eq.get("mash_ratio_l_per_kg", 3.2)
     grain_vol_l_per_kg = 0.7  # grov, dokumentert tilnærming til kornvolum
 
-    if profile.get("process_id") == "reiterated_mash":
+    # Styres av dataene, ikke process_id: en redigert dobbelmesk lagres
+    # som "egendefinert", men meskes fortsatt i to omganger.
+    if profile.get("reiterated_mash"):
         andel = (profile.get("reiterated_mash") or {}).get("mesk_1_andel", 0.5)
         r = beregn_reiterated_mash(total_malt_kg, andel, eq, sprak)
         for delnavn, malt_kg, vann_l in (
