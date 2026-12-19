@@ -107,6 +107,16 @@ class TestRedigeringAvStandardprofilBevares(unittest.TestCase):
                     rediger(at)
                     _sjekk_overlever(self, at, [sjekk])
 
+    def test_redigering_og_notat_i_samme_kjoring_bevares(self):
+        """Forfremmelsens rerun skal ikke forkaste felt lenger nede."""
+        at = _ny_at("hochkurz")
+        at.number_input(key="prosess_boil_minutes_input").set_value(90)
+        at.text_area(key="prosess_brukernotater_input").input("Notat").run()
+        self.assertFalse(at.exception)
+        self.assertEqual(_aktiv(at)["process_id"], "egendefinert")
+        self.assertEqual(_aktiv(at)["boil_minutes"], 90)
+        self.assertEqual(_aktiv(at)["brukernotater"], "Notat")
+
     def test_alle_tre_samlet(self):
         at = _ny_at("hochkurz")
         for rediger, _ in _REDIGERINGER.values():
@@ -401,6 +411,156 @@ class TestRedigeringNaarPlanOgLagring(unittest.TestCase):
             with self.subTest(ledd=navn):
                 for _, sjekk in _REDIGERINGER.values():
                     sjekk(self, kandidat)
+
+
+def _knapp(at, handling, indeks):
+    rev = at.session_state["_process_widget_revision"]
+    return at.button(key=f"mash_{handling}_{rev}_{indeks}")
+
+
+def _trykk(at, handling, indeks):
+    _knapp(at, handling, indeks).click().run()
+    assert not at.exception, at.exception
+
+
+def _rader(profil):
+    return [(s["temperatur"], s["varighet"], s["stegtype"], s["kommentar"])
+            for s in profil["mash_steps"]]
+
+
+def _kanoniske_rader(profil_id="hochkurz"):
+    return _rader(hent_standardprofil(profil_id))
+
+
+class TestFlyttOgDupliserMeskesteg(unittest.TestCase):
+    """Heimdall AP1c-I1."""
+
+    def test_flytt_opp_og_ned_tar_med_hele_steget(self):
+        a, b, c = _kanoniske_rader()
+        for handling, indeks, forventet in (
+            ("up", 1, [b, a, c]), ("up", 2, [a, c, b]),
+            ("down", 0, [b, a, c]), ("down", 1, [a, c, b]),
+        ):
+            with self.subTest(handling=handling, indeks=indeks):
+                at = _ny_at("hochkurz")
+                _trykk(at, handling, indeks)
+                self.assertEqual(_aktiv(at)["process_id"], "egendefinert")
+                self.assertEqual(_rader(_aktiv(at)), forventet)
+                self.assertEqual(at.number_input(key=_steg_key(at, "temp", 0)).value,
+                                 forventet[0][0])
+        self.assertEqual(_kanoniske_rader(), [a, b, c])
+
+    def test_endene_kan_ikke_flyttes_ut(self):
+        at = _ny_at("hochkurz")
+        self.assertTrue(_knapp(at, "up", 0).disabled)
+        self.assertTrue(_knapp(at, "down", 2).disabled)
+        self.assertFalse(_knapp(at, "down", 0).disabled)
+        self.assertEqual(_aktiv(at)["process_id"], "hochkurz")
+        _trykk(at, "delete", 0)
+        self.assertFalse(_knapp(at, "delete", 0).disabled)
+        _trykk(at, "delete", 0)
+        self.assertTrue(_knapp(at, "delete", 0).disabled)
+
+    def test_duplikat_ligger_rett_etter_og_redigeres_uavhengig(self):
+        a, b, c = _kanoniske_rader()
+        at = _ny_at("hochkurz")
+        _trykk(at, "dup", 1)
+        self.assertEqual(_aktiv(at)["process_id"], "egendefinert")
+        self.assertEqual(_rader(_aktiv(at)), [a, b, b, c])
+        at.number_input(key=_steg_key(at, "temp", 2)).set_value(72.0).run()
+        at.text_input(key=_steg_key(at, "comment", 2)).input("Kopi").run()
+        self.assertEqual(_rader(_aktiv(at)), [a, b, (72.0, b[1], b[2], "Kopi"), c])
+
+    def test_ukjente_felt_folger_steget_uten_delte_referanser(self):
+        profil = hent_standardprofil("enkel_dekoksjon")
+        profil["process_id"] = "egendefinert"
+        profil["ukjent_felt"] = {"a": 1}
+        profil["mash_steps"] = [
+            {"temperatur": 63.0, "varighet": 30, "stegtype": "infusjon", "kommentar": "A",
+             "ekstra": {"merke": ["a"]}},
+            {"temperatur": 72.0, "varighet": 20, "stegtype": "infusjon", "kommentar": "B"},
+        ]
+        at = _ny_at("enkel_infusjon")
+        at.session_state["aktiv_prosessprofil"] = json.loads(json.dumps(profil))
+        at.session_state["_last_loaded_recipe"] = "Med ukjente felt"
+        at.run()
+        _trykk(at, "dup", 0)
+        steg = at.session_state["prosess_mash_steps"]
+        self.assertEqual(steg[0], steg[1])
+        self.assertIsNot(steg[0]["ekstra"]["merke"], steg[1]["ekstra"]["merke"])
+        _trykk(at, "down", 1)
+        resultat = _aktiv(at)
+        self.assertEqual([s.get("ekstra") for s in resultat["mash_steps"]],
+                         [{"merke": ["a"]}, None, {"merke": ["a"]}])
+        self.assertEqual(resultat["ukjent_felt"], {"a": 1})
+        self.assertEqual(resultat["decoction_steps"], profil["decoction_steps"])
+
+    def test_redigering_rett_for_strukturendring_bevares(self):
+        """Verdien og knappetrykket kommer i SAMME kjøring."""
+        a, b, c = _kanoniske_rader()
+        at = _ny_at("hochkurz")
+        at.number_input(key=_steg_key(at, "temp", 2)).set_value(76.0)
+        at.text_input(key=_steg_key(at, "comment", 0)).input("Min")
+        at.number_input(key="prosess_boil_minutes_input").set_value(90)
+        _trykk(at, "dup", 0)
+        forste = (a[0], a[1], a[2], "Min")
+        self.assertEqual(_rader(_aktiv(at)), [forste, forste, b, (76.0, c[1], c[2], c[3])])
+        self.assertEqual(_aktiv(at)["boil_minutes"], 90)
+
+    def test_sletting_og_nytt_steg_forkaster_ikke_samtidige_redigeringer(self):
+        for navn, knapp, antall in (
+            ("slett", lambda at: _knapp(at, "delete", 0), 2),
+            ("legg til", lambda at: at.button(key="prosess_legg_til_steg"), 4),
+        ):
+            with self.subTest(handling=navn):
+                at = _ny_at("hochkurz")
+                at.number_input(key="prosess_boil_minutes_input").set_value(90)
+                at.text_area(key="prosess_brukernotater_input").input("Notat")
+                knapp(at).click().run()
+                self.assertFalse(at.exception)
+                self.assertEqual(_aktiv(at)["boil_minutes"], 90)
+                self.assertEqual(_aktiv(at)["brukernotater"], "Notat")
+                self.assertEqual(len(_aktiv(at)["mash_steps"]), antall)
+
+    def test_dekoksjon_og_dobbelmesk_bevares(self):
+        for profil_id, felt in (("enkel_dekoksjon", "decoction_steps"),
+                                ("reiterated_mash", "reiterated_mash")):
+            with self.subTest(profil=profil_id):
+                at = _ny_at(profil_id)
+                _trykk(at, "dup", 0)
+                self.assertEqual(_aktiv(at)["process_id"], "egendefinert")
+                self.assertEqual(_aktiv(at)[felt], hent_standardprofil(profil_id)[felt])
+
+    def test_spraakbytte_lagring_plan_og_frosset_snapshot(self):
+        a, b, c = _kanoniske_rader()
+        at = _ny_at("hochkurz")
+        _trykk(at, "down", 0)
+        _trykk(at, "dup", 2)
+        forventet = [b, a, c, c]
+        for sprak in ("en", "no"):
+            at.session_state["sprak"] = sprak
+            at.run()
+            self.assertEqual(_rader(_aktiv(at)), forventet, sprak)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict(os.environ, {"KVERNHAUG_RECIPES_DIR": tmp}):
+            profil = normaliser_prosessprofil(_aktiv(at))
+            plan = lag_brewday_plan(
+                _MALT, _HUMLE, "saflager_w3470", {}, 1.050, 23.0, {}, process_profile=profil,
+            )
+            self.assertEqual([s["label"] for s in plan["maskeplan"]], [r[3] for r in forventet])
+            oppskrift = bygg_recipe_object(
+                "Syntetisk I1", 23.0, 0.75, _MALT, _HUMLE, "saflager_w3470",
+                1.050, 1.012, 5.0, 22, 12, {}, process_profile=profil,
+            )
+            recipe_storage.lagre_oppskrift(oppskrift)
+            lagret = recipe_storage.hent_alle_oppskrifter()["Syntetisk I1"]["process_profile"]
+            self.assertEqual(_rader(normaliser_prosessprofil(lagret)), forventet)
+            brew = kbhbrew_storage.opprett_og_lagre_ny_brew(
+                oppskrift, {}, {}, {}, last_equipment(), {"og": 1.050},
+            )
+            frosset = kbhbrew_storage.hent_brew(brew["brewId"])["snapshot"]["recipe"]["prosess"]
+            self.assertEqual(_rader(frosset), forventet)
 
 
 if __name__ == "__main__":
