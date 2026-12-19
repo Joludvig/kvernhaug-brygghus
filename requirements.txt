@@ -7,3 +7,6 @@ markdown-it-py>=3.0
 # soupsieve 4.0 går ikke lenger inn i <template> med vanlige selektorer, så
 # scripts/generate_web_i18n_pages.py ville la tekst der stå uoversatt.
 soupsieve<4
+# Windows har ingen egen tidssonedatabase; modules/brew_log.py trenger
+# Europe/Oslo via zoneinfo.
+tzdata; sys_platform == "win32"

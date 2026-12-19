@@ -76,6 +76,7 @@ def _lagre_pantry(data):
 | Masterdata-scaffold (`app.py::last_json_data`) | ✅ (ingen fil opprettes) | n/a — ren lesefallback |
 | Import / scraper (`import_panel.py` og alt bak den) | ✅ (helt gatet) | Nei — se under |
 | Bryggedagsjournal per oppskrift (`recipe_card.py`, brewday-resultat) | ✅ (helt gatet) | Nei — se under |
+| Bryggelogg `.kbhbrewlog` (`brew_log.py`) | ✅ (`publiser_segment()` skriver ikke; import, hendelser, tilbaketrekking og gjenoppretting blir uten virkning) | Nei — ingen UI ennå |
 | Bryggeskole-tilbakemelding (`bryggeskole/feedback.py` / `bryggeskole_feedback_panel.py`, #542) | ✅ (skriver aldri til disk, heller ikke utenfor demo) | ✅ — sender til eksternt endpoint, se under |
 
 ## Bevisst fortsatt avslått, og hvorfor
