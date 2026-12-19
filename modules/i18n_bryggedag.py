@@ -391,6 +391,9 @@ _k("pr.min", "Min", "Min")
 _k("pr.type", "Type", "Type")
 _k("pr.kommentar", "Kommentar", "Comment")
 _k("pr.fjern_steg", "Fjern steg", "Remove step")
+_k("pr.flytt_opp", "Flytt steg opp", "Move step up")
+_k("pr.flytt_ned", "Flytt steg ned", "Move step down")
+_k("pr.dupliser_steg", "Dupliser steg", "Duplicate step")
 _k("pr.legg_til_steg", "➕ Legg til meskesteg", "➕ Add mash step")
 _k("pr.redigering_oppdaget",
    "Redigering oppdaget — byttet til «{navn}» slik at endringene dine ikke overskrives.",

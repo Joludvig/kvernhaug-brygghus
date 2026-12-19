@@ -161,6 +161,38 @@ test('språkbytte beholder valgt profil ved neste redigering', async ({ page }) 
   expect(profil.sparge_method).toBe('no_sparge');
 });
 
+test('flytt og dupliser meskesteg bevarer redigeringer og rekkefølge', async ({ page }) => {
+  skrivOppskrift(null);
+  await aapne(page);
+  await lastOppskrift(page);
+  await velg(page, bryggemaate(page), /Hochkurz/);
+  const knapp = async (ikon, rad) => {
+    const boks = await meskefelt(page);
+    await boks.getByRole('button', { name: ikon }).nth(rad).click();
+    await ro(page);
+  };
+  const temp = async (rad) => (await meskefelt(page))
+    .locator('[data-testid="stNumberInput"]').filter({ hasText: /Temp/ }).nth(rad).locator('input');
+
+  // Første redigering av en standardprofil (forfremmer og bytter ut
+  // knappene): skriv uten Enter og trykk rett på flytt. Verken verdien
+  // eller klikket skal gå tapt.
+  await (await temp(0)).fill('64');
+  await knapp('⬇️', 0);
+  // Profilen er nå egendefinert. Samme øvelse med dupliser.
+  await (await temp(2)).fill('76');
+  await knapp('📄', 2);
+  await engelsk(page);
+  await knapp('⬆️', 3);
+  await lagre(page);
+
+  const profil = lagret();
+  expect(profil.process_id).toBe('egendefinert');
+  expect(profil.mash_steps.map((s) => s.temperatur)).toEqual([70, 64, 76, 76]);
+  expect(profil.mash_steps.map((s) => s.kommentar))
+    .toEqual([KOMMENTARER[1], KOMMENTARER[0], KOMMENTARER[2], KOMMENTARER[2]]);
+});
+
 test('importert egendefinert profil erstatter aktiv profil og lagres komplett', async ({ page }) => {
   const trinn = [
     { uttak_liter: null, fra_temp_c: 63, til_temp_c: 70, koketid_min: 12, kommentar: 'Første uttak' },

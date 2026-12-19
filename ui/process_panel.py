@@ -40,7 +40,8 @@ _ANDRE_PROFIL_WIDGET_NOKLER = [
 # Streamlit) i stedet for å stole utelukkende på at en eksplisitt
 # slette-rutine har fjernet akkurat de gamle nøklene i tide — mer robust
 # mot fremtidige hull i den logikken.
-_MESKESTEG_WIDGET_PREFIKSER = ("mash_temp_", "mash_time_", "mash_type_", "mash_comment_", "mash_delete_")
+_MESKESTEG_WIDGET_PREFIKSER = ("mash_temp_", "mash_time_", "mash_type_", "mash_comment_", "mash_delete_",
+                              "mash_up_", "mash_down_", "mash_dup_")
 
 
 def _fjern_meskesteg_widget_state():
@@ -53,7 +54,8 @@ def _fjern_meskesteg_widget_state():
 def _ny_widget_revisjon():
     """Bumper revisjonstelleren som inngår i meskesteg-widgetnøklene, og
     rydder samtidig bort de gamle nøklene. Kalles ved ETHVERT
-    profilbytte/reparasjon/steg-tillegg/steg-sletting."""
+    profilbytte/reparasjon og enhver endring av stegrekken (legg til, slett,
+    flytt, dupliser)."""
     st.session_state["_process_widget_revision"] = st.session_state.get("_process_widget_revision", 0) + 1
     _fjern_meskesteg_widget_state()
     return st.session_state["_process_widget_revision"]
@@ -119,6 +121,21 @@ def _sett_profil_widgets():
     if ss["prosess_dek_uttak"] is not None:
         ss["prosess_dek_uttak_input"] = float(ss["prosess_dek_uttak"])
     ss["prosess_mesk1_andel_input"] = float(ss["prosess_mesk1_andel"])
+
+
+def _utfor_strukturendring(steg_liste, handling, indeks):
+    """Endrer stegrekken på stedet. Kalles sist i panelet, se der."""
+    if handling == "slett":
+        steg_liste.pop(indeks)
+    elif handling == "bytt":  # bytt plass på steget og det under
+        steg_liste[indeks], steg_liste[indeks + 1] = steg_liste[indeks + 1], steg_liste[indeks]
+    elif handling == "dupliser":
+        # deepcopy: ukjente, nøstede felt skal ikke deles mellom stegene.
+        steg_liste.insert(indeks + 1, copy.deepcopy(steg_liste[indeks]))
+    elif handling == "legg_til":
+        steg_liste.append({"temperatur": 66.0, "varighet": 20, "stegtype": INFUSJON, "kommentar": ""})
+    else:
+        raise ValueError(f"Ukjent strukturendring: {handling}")
 
 
 def _bygg_aktiv_profil(process_id, navn, mal):
@@ -320,9 +337,9 @@ def render_process_panel(ctx, malt_database=None, humle_database=None):
     _stegtype_navn = {k: t(f"pp.stegtype.{k}") for k in _STEGTYPE_KEYS}
     with st.expander(t("pr.meskesteg"), expanded=False):
         steg_liste = st.session_state["prosess_mash_steps"]
-        slett_indeks = None
+        endring = None  # (handling, indeks), utføres nederst i panelet
         for i, steg in enumerate(steg_liste):
-            c1, c2, c3, c4, c5 = st.columns([1, 1, 1.3, 2.2, 0.5])
+            c1, c2, c3, c4, c5, c6, c7, c8 = st.columns([1, 1, 1.3, 2.2, 0.45, 0.45, 0.45, 0.45])
             steg["temperatur"] = c1.number_input(
                 t("pr.temp"), min_value=30.0, max_value=100.0, step=0.5,
                 value=float(steg["temperatur"]), key=f"mash_temp_{revisjon}_{i}",
@@ -348,18 +365,20 @@ def render_process_panel(ctx, malt_database=None, humle_database=None):
                 t("pr.kommentar"), value=_vist_kommentar, key=f"mash_comment_{revisjon}_{i}_{sprak}",
             )
             steg["kommentar"] = _lagret_kommentar if _ny_kommentar == _vist_kommentar else _ny_kommentar
-            if c5.button("🗑️", key=f"mash_delete_{revisjon}_{i}", help=t("pr.fjern_steg")):
-                slett_indeks = i
-
-        if slett_indeks is not None and len(steg_liste) > 1:
-            steg_liste.pop(slett_indeks)
-            _ny_widget_revisjon()
-            st.rerun()
+            if c5.button("⬆️", key=f"mash_up_{revisjon}_{i}", help=t("pr.flytt_opp"),
+                         disabled=i == 0):
+                endring = ("bytt", i - 1)
+            if c6.button("⬇️", key=f"mash_down_{revisjon}_{i}", help=t("pr.flytt_ned"),
+                         disabled=i == len(steg_liste) - 1):
+                endring = ("bytt", i)
+            if c7.button("📄", key=f"mash_dup_{revisjon}_{i}", help=t("pr.dupliser_steg")):
+                endring = ("dupliser", i)
+            if c8.button("🗑️", key=f"mash_delete_{revisjon}_{i}", help=t("pr.fjern_steg"),
+                         disabled=len(steg_liste) == 1):
+                endring = ("slett", i)
 
         if st.button(t("pr.legg_til_steg"), key="prosess_legg_til_steg"):
-            steg_liste.append({"temperatur": 66.0, "varighet": 20, "stegtype": INFUSJON, "kommentar": ""})
-            _ny_widget_revisjon()
-            st.rerun()
+            endring = ("legg_til", None)
 
     # Modellverdien brukes bare hvis widgeten ikke alt har en verdi (se
     # _sett_profil_widgets) -- derfor ingen value=/index= på disse.
@@ -428,29 +447,6 @@ def render_process_panel(ctx, malt_database=None, humle_database=None):
             for v in flyt["varsler"]:
                 st.warning(v)
 
-    # ── Automatisk forfremmelse til Egendefinert ved redigering ─────────
-    # Standardprofiler er BEVISST alltid kanoniske (se
-    # modules/process_profiles.py), så enhver redigering av en standard-
-    # profil ville blitt overskrevet av normaliser_prosessprofil(). Ved
-    # avvik i et strukturelt felt forfremmes profilen derfor til en
-    # Egendefinert-variant ("Egendefinert – basert på X"). Sjekken MÅ stå
-    # etter alle redigeringsfeltene over, ellers ser den ikke verdiene.
-    if avviker_fra_standardprofil(_bygg_aktiv_profil(valgt_id, navn_visning, mal)):
-        # IKKE skriv til st.session_state["valgt_prosess_id"] her —
-        # selectboxen med den nøkkelen er allerede instansiert denne
-        # kjøringen. Legg igjen en "ventende" markør som appliseres FØR
-        # selectboxen instansieres i NESTE kjøring (se toppen av funksjonen).
-        _nytt_navn = f"Egendefinert – basert på {navn_visning}"
-        st.session_state["_prosess_pending_egendefinert_navn"] = _nytt_navn
-        # Ferske kommentarfelt: ellers holder widgetene den OVERSATTE teksten
-        # (engelsk UI), som da ville blitt lagret som brukerens egen.
-        _ny_widget_revisjon()
-        st.toast(
-            t("pr.redigering_oppdaget", navn=profilnavn_visning(_nytt_navn, sprak, "egendefinert")),
-            icon="✏️",
-        )
-        st.rerun()
-
     # ── Utstyrsvarsler ───────────────────────────────────────────────────
     aktiv_profil = _bygg_aktiv_profil(valgt_id, navn_visning, mal)
     for varsel in sjekk_utstyrsbegrensninger(aktiv_profil, total_malt_kg, eq, sprak):
@@ -485,6 +481,37 @@ def render_process_panel(ctx, malt_database=None, humle_database=None):
         key="prosess_brukernotater_input", height=80,
     )
     aktiv_profil["brukernotater"] = st.session_state["prosess_brukernotater"]
+
+    # ── Rerun: strukturendring eller forfremmelse til Egendefinert ──────
+    # Begge utføres HER, etter at alle widgetene over er lest: st.rerun() midt
+    # i panelet forkaster verdier fra widgets som ennå ikke er tegnet.
+    #
+    # Standardprofiler er BEVISST alltid kanoniske (se
+    # modules/process_profiles.py), så enhver redigering av en standard-
+    # profil ville blitt overskrevet av normaliser_prosessprofil(). Ved
+    # avvik i et strukturelt felt forfremmes profilen derfor til en
+    # Egendefinert-variant ("Egendefinert – basert på X"). Etter en
+    # strukturendring skjer forfremmelsen i neste kjøring.
+    if endring is not None:
+        _utfor_strukturendring(st.session_state["prosess_mash_steps"], *endring)
+        _ny_widget_revisjon()
+        st.rerun()
+
+    if avviker_fra_standardprofil(aktiv_profil):
+        # IKKE skriv til st.session_state["valgt_prosess_id"] her —
+        # selectboxen med den nøkkelen er allerede instansiert denne
+        # kjøringen. Legg igjen en "ventende" markør som appliseres FØR
+        # selectboxen instansieres i NESTE kjøring (se toppen av funksjonen).
+        _nytt_navn = f"Egendefinert – basert på {navn_visning}"
+        st.session_state["_prosess_pending_egendefinert_navn"] = _nytt_navn
+        # Ferske kommentarfelt: ellers holder widgetene den OVERSATTE teksten
+        # (engelsk UI), som da ville blitt lagret som brukerens egen.
+        _ny_widget_revisjon()
+        st.toast(
+            t("pr.redigering_oppdaget", navn=profilnavn_visning(_nytt_navn, sprak, "egendefinert")),
+            icon="✏️",
+        )
+        st.rerun()
 
     st.session_state["aktiv_prosessprofil"] = aktiv_profil
     return aktiv_profil
