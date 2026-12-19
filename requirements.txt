@@ -4,3 +4,6 @@ requests>=2.28
 beautifulsoup4>=4.12
 jsonschema>=4.18
 markdown-it-py>=3.0
+# soupsieve 4.0 går ikke lenger inn i <template> med vanlige selektorer, så
+# scripts/generate_web_i18n_pages.py ville la tekst der stå uoversatt.
+soupsieve<4

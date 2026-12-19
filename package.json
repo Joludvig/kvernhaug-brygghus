@@ -5,6 +5,7 @@
   "description": "Playwright Critical Browser Gate (issue #200) -- devDependency only, does not affect the dependency-free web/ runtime.",
   "scripts": {
     "test:browser-gate": "playwright test",
+    "test:process-profile-runtime": "playwright test --config=playwright.process-profile.config.js",
     "test:bryggeskole-svg-runtime": "playwright test --config=playwright.streamlit.config.js",
     "test:bryggeskole-grid-runtime": "playwright test --config=playwright.bryggeskole-grid.config.js",
     "test:bryggeskole-quiz-contrast-runtime": "playwright test --config=playwright.bryggeskole-quiz-contrast.config.js",
