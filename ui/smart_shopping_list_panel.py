@@ -148,10 +148,12 @@ def render_smart_shopping_list_panel(ctx, malt_database, humle_database, gjaer_d
             key="smart_handleliste_maltform",
             help="Styrer kun hvilken maltype (hel/knust) pakningsforslag hentes fra. "
                  "Ett forslag blander aldri hel og knust malt.",
+            persist_state="session",
         )
         malt_prioritet_valg = st.selectbox(
             "Prioritet for pakningsforslag", options=list(_PRIORITET_VISNING), format_func=lambda k: _PRIORITET_VISNING[k],
             key="smart_handleliste_malt_prioritet",
+            persist_state="session",
         )
 
         eksakt_mal_knust_valg = False
@@ -165,6 +167,7 @@ def render_smart_shopping_list_panel(ctx, malt_database, humle_database, gjaer_d
                     "salgsavdelingen ved bestilling. Forventet rest i Pantry regnes da ut fra "
                     "det eksakte behovet i stedet for SKU-summen."
                 ),
+                    persist_state="session",
             )
             if eksakt_mal_knust_valg:
                 st.caption(
@@ -182,7 +185,7 @@ def render_smart_shopping_list_panel(ctx, malt_database, humle_database, gjaer_d
 
     st.markdown(f"**Aktiv oppskrift:** {recipe.get('name', '(uten navn)')} — {(ctx.get('volum') or 0):.0f} L")
 
-    vis_alt = st.checkbox("Vis også det jeg har nok av", key="smart_handleliste_vis_alt")
+    vis_alt = st.checkbox("Vis også det jeg har nok av", key="smart_handleliste_vis_alt", persist_state="session")
 
     noe_vist = False
     for ingredient_type in ("malt", "humle", "gjaer"):

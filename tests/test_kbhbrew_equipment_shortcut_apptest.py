@@ -217,6 +217,8 @@ class TestUtstyrssnarveiIFullApp(_MedIsolertUtstyrOgOppskrifter):
 
     def test_9_verktoy_panel_sameksisterer_uten_duplikat_nokkel(self):
         at = self._apptest_med_snarvei_synlig()
+        at.session_state["hovedfane"] = "🔧 Verktøy"  # tegnes bare når fanen er åpen
+        at.run()
 
         snarvei = [b for b in at.button if b.key == "kbhbrew_bekreft_standardutstyr_btn"]
         self.assertEqual(len(snarvei), 1)
@@ -226,7 +228,9 @@ class TestUtstyrssnarveiIFullApp(_MedIsolertUtstyrOgOppskrifter):
         eq_eff = [w for w in at.number_input if w.key == "eq_efficiency"]
         self.assertEqual(len(eq_eff), 1, "Verktøy sitt eq_efficiency-felt mangler eller er duplisert.")
 
-        snarvei[0].click().run()
+        snarvei[0].click()
+        at.session_state["hovedfane"] = "🔧 Verktøy"  # AppTest husker ikke fanen mellom kjøringer
+        at.run()
         self.assertEqual(len(at.exception), 0, f"Uventet unntak ved bekreftelse: {at.exception}")
         self.assertTrue(equipment.equipment_kilde_er_lagret())
 

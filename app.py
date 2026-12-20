@@ -147,13 +147,18 @@ render_sidebar()
 # 5. TABS
 tab_oppskrift, tab_innkjop, tab_bryggdag, tab_verktoy, tab_bryggeskole = st.tabs([
     t("tabs.oppskrift"), t("tabs.innkjop"), t("tabs.bryggdag"), t("tabs.verktoy"), t("tabs.bryggeskole")
-])
+], key="hovedfane", on_change="rerun")
+
+# Innkjøp og Verktøy tegnes bare når fanen er åpen (`.open`). Alle faner i
+# samme kjøring ga over 1000 meldinger; Streamlits websocket-kø tar 500, og en
+# full kø avbryter siden uten feilmelding. Verdiwidgetene i de to fanene har
+# persist_state="session" så innholdet overlever fanebytte.
 
 # ==================================================
 # === TAB 1: OPPSKRIFT ============================
 # ==================================================
 # NB: col1 (input-paneler) MÅ rendres før bygg_recipe_context() kalles.
-# Streamlit rendrer alle tab-innhold på hver kjøring, uavhengig av aktiv tab.
+# Oppskrift, Bryggdag og Bryggeskole tegnes på hver kjøring, uavhengig av aktiv fane.
 with tab_oppskrift:
     col1, col2 = st.columns([2.0, 1.2])
 
@@ -184,13 +189,14 @@ with tab_oppskrift:
 # === TAB 2: INNKJØP & LAGER =====================
 # ==================================================
 with tab_innkjop:
-    render_pantry_panel(ctx, malt_database, humle_database, gjaer_database)
-    render_smart_shopping_list_panel(ctx, malt_database, humle_database, gjaer_database)
-    st.write("---")
-    with st.expander("Eldre handleliste og humlelager", expanded=False):
-        render_shopping_list_panel(ctx, malt_database, humle_database, gjaer_database)
+    if tab_innkjop.open:
+        render_pantry_panel(ctx, malt_database, humle_database, gjaer_database)
+        render_smart_shopping_list_panel(ctx, malt_database, humle_database, gjaer_database)
         st.write("---")
-        render_humle_lager_panel(humle_database)
+        with st.expander("Eldre handleliste og humlelager", expanded=False):
+            render_shopping_list_panel(ctx, malt_database, humle_database, gjaer_database)
+            st.write("---")
+            render_humle_lager_panel(humle_database)
 
 # ==================================================
 # === TAB 3: BRYGGDAG ============================
@@ -206,16 +212,17 @@ with tab_bryggdag:
 # === TAB 4: VERKTØY =============================
 # ==================================================
 with tab_verktoy:
-    render_abv_calculator_panel()
-    render_import_panel()
-    render_kbhbrew_import_panel()
-    render_kbhbrew_export_panel()
-    # Utstyrsprofil er ren konfigurasjon (aldri brukt under aktiv brygging)
-    # -- flyttet hit fra Bryggdag-fanen i Brewday Tab UX Cleanup V1 for å
-    # redusere planleggings-/konfigstøy i selve bryggedagsverktøyet. Ren
-    # visuell flytting: samme funksjon, samme render_equipment_panel()-kall,
-    # samme egen "st.write('---')" innledningsvis i funksjonen selv.
-    render_equipment_panel()
+    if tab_verktoy.open:
+        render_abv_calculator_panel()
+        render_import_panel()
+        render_kbhbrew_import_panel()
+        render_kbhbrew_export_panel()
+        # Utstyrsprofil er ren konfigurasjon (aldri brukt under aktiv brygging)
+        # -- flyttet hit fra Bryggdag-fanen i Brewday Tab UX Cleanup V1 for å
+        # redusere planleggings-/konfigstøy i selve bryggedagsverktøyet. Ren
+        # visuell flytting: samme funksjon, samme render_equipment_panel()-kall,
+        # samme egen "st.write('---')" innledningsvis i funksjonen selv.
+        render_equipment_panel()
 
 # ==================================================
 # === TAB 5: BRYGGESKOLE ==========================
