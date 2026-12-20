@@ -36,18 +36,21 @@ def render_equipment_panel():
                     "gravity points i ferdig batch. Bruk din målte "
                     "brygghuseffektivitet, ikke meskeeffektivitet."
                 ),
+                    persist_state="session",
             )
             boil_off = st.number_input(
                 "Fordampning (L/time)",
                 min_value=0.5, max_value=10.0, step=0.5,
                 value=float(eq["boil_off_l_per_hour"]),
                 key="eq_boil_off",
+                persist_state="session",
             )
             mash_ratio = st.number_input(
                 "Maskeforhold (L/kg korn)",
                 min_value=1.0, max_value=6.0, step=0.1, format="%.1f",
                 value=float(eq["mash_ratio_l_per_kg"]),
                 key="eq_mash_ratio",
+                persist_state="session",
             )
         with col2:
             grain_abs = st.number_input(
@@ -55,18 +58,21 @@ def render_equipment_panel():
                 min_value=0.2, max_value=2.0, step=0.1, format="%.1f",
                 value=float(eq["grain_absorption_l_per_kg"]),
                 key="eq_grain_abs",
+                persist_state="session",
             )
             dead_space = st.number_input(
                 "Dead volume (L)",
                 min_value=0.0, max_value=10.0, step=0.5,
                 value=float(eq["dead_space_l"]),
                 key="eq_dead_space",
+                persist_state="session",
             )
             kettle_cap = st.number_input(
                 "Kjelekapasitet (L)",
                 min_value=10.0, max_value=200.0, step=5.0,
                 value=float(eq["kettle_capacity_l"]),
                 key="eq_kettle_cap",
+                persist_state="session",
             )
 
         boil_time = st.number_input(
@@ -74,6 +80,7 @@ def render_equipment_panel():
             min_value=30, max_value=120, step=15,
             value=int(eq["default_boil_time_min"]),
             key="eq_boil_time",
+            persist_state="session",
         )
 
         if st.button("💾 Lagre utstyrsprofil", width="stretch", key="eq_save_btn"):

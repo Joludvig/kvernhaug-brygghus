@@ -148,6 +148,7 @@ class TestUtstyrsprofilFortsattTilgjengeligIVerktoy(unittest.TestCase):
 
     def test_utstyrswidget_finnes_og_kan_redigeres_uten_feil(self):
         at = AppTest.from_file(_APP_PY)
+        at.session_state["hovedfane"] = "🔧 Verktøy"  # tegnes bare når fanen er åpen
         at.run()
         self.assertFalse(at.exception, f"app.py kastet exception ved oppstart: {at.exception}")
 

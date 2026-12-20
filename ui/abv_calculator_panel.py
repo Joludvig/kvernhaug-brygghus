@@ -27,12 +27,14 @@ def render_abv_calculator_panel():
                 t("abv_calc.og_label"),
                 min_value=0.980, max_value=1.300, step=0.001, format="%.3f",
                 value=1.050, key="abv_calc_og",
+                persist_state="session",
             )
         with col2:
             fg = st.number_input(
                 t("abv_calc.fg_label"),
                 min_value=0.980, max_value=1.300, step=0.001, format="%.3f",
                 value=1.010, key="abv_calc_fg",
+                persist_state="session",
             )
 
         try:

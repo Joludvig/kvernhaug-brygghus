@@ -1,5 +1,6 @@
 # ui/review_panel.py
 import streamlit as st
+import hashlib
 import json
 import os
 import re
@@ -136,6 +137,12 @@ def _lag_kanonisk_id(navn):
     return s.strip("_")
 
 
+def _elementnokkel(item):
+    """Knytter widgetverdier til selve råvaren, ikke bare plassen i listen."""
+    innhold = json.dumps(item, sort_keys=True, default=str)
+    return hashlib.sha1(innhold.encode("utf-8")).hexdigest()[:10]
+
+
 def _fjern_fra_unmatched(kat, index):
     sti = UNMATCHED_PATHS[kat]
     items = _les_json(sti, [])
@@ -220,7 +227,8 @@ def _render_match_tab(kat, item, index, master):
         "Match mot eksisterende entry:",
         sorterte_navn,
         index=_forslagsindeks(item, master, sorterte_navn),
-        key=f"sel_{kat}_{index}",
+        key=f"sel_{kat}_{index}_{_elementnokkel(item)}",
+        persist_state="session",
     )
     st.caption("Produktnavnet legges til som alias, og pris/URL oppdateres i master.")
     if st.button("Legg til alias + oppdater pris", key=f"match_btn_{kat}_{index}", type="primary"):
@@ -270,12 +278,12 @@ def _render_ny_humle(item, index):
     pris = item.get("pris", 0)
     url = item.get("url", "")
     with st.form(key=f"ny_humle_{index}"):
-        display_name = st.text_input("Navn", value=navn)
-        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80)
-        alfa = st.number_input("Alfa-syre (%)", 0.0, 25.0, 5.0, 0.1)
-        kategori = st.selectbox("Kategori", ["Aroma", "Bitterhet", "Dual"])
-        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80)
-        origin = st.text_input("Opprinnelse (land)", value="")
+        display_name = st.text_input("Navn", value=navn, key=f"ny_humle_{index}_{_elementnokkel(item)}_1", persist_state="session")
+        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80, key=f"ny_humle_{index}_{_elementnokkel(item)}_2", persist_state="session")
+        alfa = st.number_input("Alfa-syre (%)", 0.0, 25.0, 5.0, 0.1, key=f"ny_humle_{index}_{_elementnokkel(item)}_3", persist_state="session")
+        kategori = st.selectbox("Kategori", ["Aroma", "Bitterhet", "Dual"], key=f"ny_humle_{index}_{_elementnokkel(item)}_4", persist_state="session")
+        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80, key=f"ny_humle_{index}_{_elementnokkel(item)}_5", persist_state="session")
+        origin = st.text_input("Opprinnelse (land)", value="", key=f"ny_humle_{index}_{_elementnokkel(item)}_6", persist_state="session")
         st.caption(f"Auto-ID basert på navn: `{_lag_kanonisk_id(navn)}`")
         if st.form_submit_button("Opprett i master", type="primary"):
             ny_id = _lag_kanonisk_id(display_name)
@@ -314,12 +322,12 @@ def _render_ny_malt(item, index):
     url = item.get("url", "")
     ebc_raw = float(item.get("ebc") or 4.0)
     with st.form(key=f"ny_malt_{index}"):
-        display_name = st.text_input("Navn", value=navn)
-        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80)
-        produsent = st.text_input("Produsent", value=item.get("produsent", ""))
-        kategori = st.selectbox("Kategori", ["Basemalt", "Karamell", "Spesialmalt", "Spraymalt", "Røkt"])
-        ebc = st.number_input("EBC", 0.0, 2000.0, ebc_raw, 1.0)
-        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80)
+        display_name = st.text_input("Navn", value=navn, key=f"ny_malt_{index}_{_elementnokkel(item)}_1", persist_state="session")
+        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80, key=f"ny_malt_{index}_{_elementnokkel(item)}_2", persist_state="session")
+        produsent = st.text_input("Produsent", value=item.get("produsent", ""), key=f"ny_malt_{index}_{_elementnokkel(item)}_3", persist_state="session")
+        kategori = st.selectbox("Kategori", ["Basemalt", "Karamell", "Spesialmalt", "Spraymalt", "Røkt"], key=f"ny_malt_{index}_{_elementnokkel(item)}_4", persist_state="session")
+        ebc = st.number_input("EBC", 0.0, 2000.0, ebc_raw, 1.0, key=f"ny_malt_{index}_{_elementnokkel(item)}_5", persist_state="session")
+        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80, key=f"ny_malt_{index}_{_elementnokkel(item)}_6", persist_state="session")
         st.caption(f"Auto-ID basert på navn: `{_lag_kanonisk_id(navn)}`")
         if st.form_submit_button("Opprett i master", type="primary"):
             ny_id = _lag_kanonisk_id(display_name)
@@ -357,13 +365,13 @@ def _render_ny_gjaer(item, index):
     pris = item.get("pris", 0)
     url = item.get("url", "")
     with st.form(key=f"ny_gjaer_{index}"):
-        display_name = st.text_input("Navn", value=navn)
-        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80)
-        produsent = st.text_input("Produsent", value=item.get("produsent", ""))
-        kategori = st.selectbox("Kategori", ["Tørrgjær", "Flytende gjær", "Kveik"])
-        gjaertype = st.selectbox("Gjærtype", ["Ale", "Lager", "Wheat", "Belgian", "Kveik", "Annet"])
-        attenuation = st.number_input("Attenuation", 0.60, 0.90, 0.75, 0.01, format="%.2f")
-        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80)
+        display_name = st.text_input("Navn", value=navn, key=f"ny_gjaer_{index}_{_elementnokkel(item)}_1", persist_state="session")
+        aliases_tekst = st.text_area("Aliases (én per linje)", value=navn, height=80, key=f"ny_gjaer_{index}_{_elementnokkel(item)}_2", persist_state="session")
+        produsent = st.text_input("Produsent", value=item.get("produsent", ""), key=f"ny_gjaer_{index}_{_elementnokkel(item)}_3", persist_state="session")
+        kategori = st.selectbox("Kategori", ["Tørrgjær", "Flytende gjær", "Kveik"], key=f"ny_gjaer_{index}_{_elementnokkel(item)}_4", persist_state="session")
+        gjaertype = st.selectbox("Gjærtype", ["Ale", "Lager", "Wheat", "Belgian", "Kveik", "Annet"], key=f"ny_gjaer_{index}_{_elementnokkel(item)}_5", persist_state="session")
+        attenuation = st.number_input("Attenuation", 0.60, 0.90, 0.75, 0.01, format="%.2f", key=f"ny_gjaer_{index}_{_elementnokkel(item)}_6", persist_state="session")
+        smakstags_tekst = st.text_area("Smakstags (én per linje)", height=80, key=f"ny_gjaer_{index}_{_elementnokkel(item)}_7", persist_state="session")
         st.caption(f"Auto-ID basert på navn: `{_lag_kanonisk_id(navn)}`")
         if st.form_submit_button("Opprett i master", type="primary"):
             ny_id = _lag_kanonisk_id(display_name)

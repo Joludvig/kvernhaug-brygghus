@@ -49,6 +49,8 @@ def render_humle_lager_panel(humle_database: dict) -> None:
             with col_n:
                 st.write(navn)
             with col_g:
+                # Ingen persist_state: feltet lagres straks det endres, og en
+                # gammel verdi ville ellers overskrevet en gjenopprettet humle.
                 ny = st.number_input(
                     "g",
                     min_value=0,
@@ -90,6 +92,7 @@ def render_humle_lager_panel(humle_database: dict) -> None:
                 format_func=lambda x: tilgjengelige_navn[x],
                 key="lager_ny_id",
                 label_visibility="collapsed",
+                persist_state="session",
             )
         with col_g:
             ny_gram = st.number_input(
@@ -99,6 +102,7 @@ def render_humle_lager_panel(humle_database: dict) -> None:
                 step=10,
                 key="lager_ny_gram",
                 label_visibility="collapsed",
+                persist_state="session",
             )
         with col_btn:
             if st.button("Legg til", key="lager_legg_til_btn", width="stretch"):

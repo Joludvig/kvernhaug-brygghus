@@ -343,6 +343,7 @@ def render_kbhbrew_export_panel():
         "Velg brygg", options=[bid for bid, _ in valg],
         format_func=lambda bid: etiketter[bid],
         key="kbhbrew_eksport_valgt_id",
+        persist_state="session",
     )
     if st.button("📦 Eksporter valgt brygg (.kbhbrew)", key="kbhbrew_eksport_btn"):
         try:
